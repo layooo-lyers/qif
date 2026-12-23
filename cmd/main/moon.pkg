@@ -1,0 +1,5 @@
+import {
+  "layooo-lyers/qif",
+}
+
+pkgtype(kind: "executable")
