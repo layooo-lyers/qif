@@ -27,21 +27,26 @@ moon test --target all
 moon run cmd/main
 ```
 
-```moonbit
-let input =
-  #|!Type:Bank
-  #|D12/24'26
-  #|T-100.00
-  #|PMarket
-  #|SFood:Groceries
-  #|$-70.00
-  #|SHousehold
-  #|$-30.00
-  #|^
-
-let res = @qif.parse_and_validate(input)
-let csv = @qif.to_csv(res.document)
-let beancount = @qif.to_beancount(res.document, currency="USD")
+```moonbit check
+///|
+test "quick start" {
+  let input =
+    #|!Type:Bank
+    #|D12/24'26
+    #|T-100.00
+    #|PMarket
+    #|SFood:Groceries
+    #|$-70.00
+    #|SHousehold
+    #|$-30.00
+    #|^
+  let res = @qif.parse_and_validate(input)
+  assert_eq(res.diagnostics.length(), 0)
+  let csv = @qif.to_csv(res.document)
+  assert_true(csv.contains("Market"))
+  let beancount = @qif.to_beancount(res.document, currency="USD")
+  assert_true(beancount.contains("Expenses:Food:Groceries  70.00 USD"))
+}
 ```
 
 ## License
