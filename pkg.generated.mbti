@@ -1,0 +1,188 @@
+// Generated file, DON'T EDIT IT
+package "layooo-lyers/qif"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn days_in_month(Int32, Int32) -> Int32
+
+pub fn find_duplicates(QifDocument) -> Array[DuplicateGroup]
+
+pub fn format_qif(QifDocument) -> String
+
+pub fn is_leap_year(Int32) -> Bool
+
+pub fn parse(String, date_order? : DateOrder) -> ParseResult
+
+pub fn parse_and_validate(String, date_order? : DateOrder) -> ParseResult
+
+pub fn parse_date(String, order? : DateOrder) -> QifDate?
+
+pub fn parse_money(String) -> Money?
+
+pub fn summarize_by_category(QifDocument) -> Array[CategorySummary]
+
+pub fn to_beancount(QifDocument, default_account? : String, currency? : String) -> String
+
+pub fn to_csv(QifDocument) -> String
+
+pub fn transaction_fingerprint(Transaction) -> String
+
+pub fn validate(QifDocument) -> Array[Diagnostic]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct AccountRecord {
+  name : String
+  account_type : String
+  description : String
+  credit_limit : Money?
+  statement_balance : Money?
+  statement_date : QifDate?
+  start_line : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CategoryRecord {
+  name : String
+  description : String
+  tax_related : Bool
+  is_income : Bool
+  is_expense : Bool
+  budget_amount : Money?
+  tax_schedule : String
+  start_line : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CategorySummary {
+  category : String
+  count : Int32
+  income : Money
+  expense : Money
+  net : Money
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ClearedStatus {
+  Unclear
+  Cleared
+  Reconciled
+  Unknown(String)
+}
+pub fn ClearedStatus::to_qif_code(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum DateOrder {
+  MDY
+  DMY
+  YMD
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Diagnostic {
+  severity : Severity
+  code : String
+  line : Int32
+  message : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DuplicateGroup {
+  fingerprint : String
+  indices : Array[Int32]
+  lines : Array[Int32]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Money {
+  cents : Int64
+}
+pub fn Money::add(Self, Self) -> Self
+pub fn Money::format(Self) -> String
+pub fn Money::from_cents(Int64) -> Self
+pub fn Money::is_zero(Self) -> Bool
+pub fn Money::neg(Self) -> Self
+pub fn Money::sub(Self, Self) -> Self
+pub fn Money::zero() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ParseResult {
+  document : QifDocument
+  diagnostics : Array[Diagnostic]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct QifDate {
+  year : Int32
+  month : Int32
+  day : Int32
+}
+pub fn QifDate::is_valid(Self) -> Bool
+pub fn QifDate::to_iso(Self) -> String
+pub fn QifDate::to_qif(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct QifDocument {
+  accounts : Array[AccountRecord]
+  categories : Array[CategoryRecord]
+  transactions : Array[Transaction]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SectionType {
+  Bank
+  CCard
+  Cash
+  OthA
+  OthL
+  Invst
+  Cat
+  Account
+  Unknown(String)
+}
+pub fn SectionType::to_header(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Severity {
+  Error
+  Warning
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SplitItem {
+  category : String
+  memo : String
+  amount : Money?
+  line : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Transaction {
+  section : SectionType
+  account_name : String
+  date : QifDate?
+  amount : Money?
+  u_amount : Money?
+  payee : String
+  memo : String
+  category : String
+  number : String
+  cleared : ClearedStatus
+  address : Array[String]
+  splits : Array[SplitItem]
+  security : String
+  action : String
+  price : Money?
+  quantity : String
+  commission : Money?
+  start_line : Int32
+}
+
+// Type aliases
+
+// Traits

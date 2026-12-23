@@ -258,3 +258,41 @@ test "handles CRLF, UTF-8 BOM, missing header, and unterminated EOF gracefully" 
   assert_true(codes.contains("MISSING_SECTION_HEADER"))
   assert_true(codes.contains("UNTERMINATED_RECORD"))
 }
+
+///|
+test "parse and round-trip investment transactions (!Type:Invst)" {
+  let invst =
+    #|!Type:Invst
+    #|D12/15/2026
+    #|NBuy
+    #|YAAPL
+    #|I230.50
+    #|Q10
+    #|T2,309.95
+    #|O4.95
+    #|MCore equity position
+    #|^
+  let res = @qif.parse_and_validate(invst)
+  assert_eq(res.diagnostics.length(), 0)
+  assert_eq(res.document.transactions.length(), 1)
+  let tx = res.document.transactions[0]
+  assert_eq(tx.section, Invst)
+  assert_eq(tx.action, "Buy")
+  assert_eq(tx.security, "AAPL")
+  assert_eq(tx.price, Some(@qif.Money::from_cents(23050L)))
+  assert_eq(tx.quantity, "10")
+  assert_eq(tx.commission, Some(@qif.Money::from_cents(495L)))
+  let roundtrip = @qif.parse(@qif.format_qif(res.document))
+  assert_eq(roundtrip.document.transactions[0].security, "AAPL")
+  assert_eq(roundtrip.document.transactions[0].action, "Buy")
+}
+
+///|
+test "Money arithmetic avoids floating-point drift (0.10 + 0.20 == 0.30)" {
+  let a = @qif.Money::from_cents(10L)
+  let b = @qif.Money::from_cents(20L)
+  let sum = a.add(b)
+  assert_eq(sum, @qif.Money::from_cents(30L))
+  assert_eq(sum.format(), "0.30")
+  assert_true(sum.sub(@qif.Money::from_cents(30L)).is_zero())
+}
