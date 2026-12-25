@@ -296,3 +296,262 @@ test "Money arithmetic avoids floating-point drift (0.10 + 0.20 == 0.30)" {
   assert_eq(sum.format(), "0.30")
   assert_true(sum.sub(@qif.Money::from_cents(30L)).is_zero())
 }
+
+///|
+test "QifDate::compare and sort_by_date order transactions chronologically" {
+  let qif =
+    #|!Type:Bank
+    #|D12/25/2026
+    #|T-10.00
+    #|PLate
+    #|^
+    #|PNoDate
+    #|T-5.00
+    #|^
+    #|D11/01/2026
+    #|T-20.00
+    #|PEarly
+    #|^
+    #|D12/01/2026
+    #|T-15.00
+    #|PMid
+    #|^
+  let res = @qif.parse(qif)
+  let sorted = @qif.sort_by_date(res.document.transactions)
+  assert_eq(sorted.length(), 4)
+  assert_eq(sorted[0].payee, "Early")
+  assert_eq(sorted[1].payee, "Mid")
+  assert_eq(sorted[2].payee, "Late")
+  assert_eq(sorted[3].payee, "NoDate")
+}
+
+///|
+test "filter_transactions supports date range, category prefix, payee, amount, and cleared" {
+  let qif =
+    #|!Account
+    #|NChecking
+    #|TBank
+    #|^
+    #|!Type:Bank
+    #|D11/15/2026
+    #|T-45.00
+    #|PWhole Foods
+    #|LFood:Groceries
+    #|CR
+    #|^
+    #|D12/05/2026
+    #|T-120.00
+    #|PTarget Store
+    #|SFood:Snacks
+    #|$-30.00
+    #|SHousehold
+    #|$-90.00
+    #|^
+    #|D12/10/2026
+    #|T2000.00
+    #|PEmployer
+    #|LSalary
+    #|CR
+    #|^
+  let doc = @qif.parse(qif).document
+  let f1 = {
+    ..@qif.TransactionFilter::all(),
+    category_prefix: Some("food"),
+    start_date: Some({ year: 2026, month: 12, day: 1, }),
+  }
+  let m1 = @qif.filter_transactions(doc, f1)
+  assert_eq(m1.length(), 1)
+  assert_eq(m1[0].payee, "Target Store")
+
+  let f2 = {
+    ..@qif.TransactionFilter::all(),
+    cleared: Some(Reconciled),
+    min_amount: Some(@qif.Money::from_cents(0L)),
+  }
+  let m2 = @qif.filter_transactions(doc, f2)
+  assert_eq(m2.length(), 1)
+  assert_eq(m2[0].payee, "Employer")
+
+  let f3 = {
+    ..@qif.TransactionFilter::all(),
+    payee_contains: Some("foods"),
+    account_name: Some("checking"),
+  }
+  let m3 = @qif.filter_transactions(doc, f3)
+  assert_eq(m3.length(), 1)
+  assert_eq(m3[0].payee, "Whole Foods")
+}
+
+///|
+test "summarize_by_month aggregates cashflow chronologically across months" {
+  let qif =
+    #|!Type:Bank
+    #|D12/10/2026
+    #|T-50.00
+    #|PCafe
+    #|^
+    #|D11/01/2026
+    #|T1000.00
+    #|PClient A
+    #|^
+    #|D11/20/2026
+    #|T-200.00
+    #|PRent
+    #|^
+    #|D12/01/2026
+    #|T1500.00
+    #|PClient B
+    #|^
+  let doc = @qif.parse(qif).document
+  let months = @qif.summarize_by_month(doc)
+  assert_eq(months.length(), 2)
+  assert_eq(months[0].year, 2026)
+  assert_eq(months[0].month, 11)
+  assert_eq(months[0].count, 2)
+  assert_eq(months[0].income, @qif.Money::from_cents(100000L))
+  assert_eq(months[0].expense, @qif.Money::from_cents(20000L))
+  assert_eq(months[0].net, @qif.Money::from_cents(80000L))
+  assert_eq(months[1].month, 12)
+  assert_eq(months[1].net, @qif.Money::from_cents(145000L))
+}
+
+///|
+test "summarize_investments tracks buys, sells, dividends, and commissions" {
+  let qif =
+    #|!Type:Invst
+    #|D10/01/2026
+    #|NBuy
+    #|YAAPL
+    #|I200.00
+    #|Q5
+    #|T1005.00
+    #|O5.00
+    #|^
+    #|D11/15/2026
+    #|NDiv
+    #|YAAPL
+    #|T12.50
+    #|^
+    #|D12/10/2026
+    #|NSell
+    #|YAAPL
+    #|I220.00
+    #|Q5
+    #|T1095.00
+    #|O5.00
+    #|^
+  let doc = @qif.parse(qif).document
+  let inv = @qif.summarize_investments(doc)
+  assert_eq(inv.length(), 1)
+  assert_eq(inv[0].security, "AAPL")
+  assert_eq(inv[0].buy_count, 1)
+  assert_eq(inv[0].sell_count, 1)
+  assert_eq(inv[0].dividend_count, 1)
+  assert_eq(inv[0].total_commission, @qif.Money::from_cents(1000L))
+  assert_eq(inv[0].net_cashflow, @qif.Money::from_cents(10250L))
+}
+
+///|
+test "deduplicate removes repeated bank rows while keeping first occurrence" {
+  let qif =
+    #|!Type:Bank
+    #|D12/20/2026
+    #|T-18.00
+    #|PSubway
+    #|LTransit
+    #|^
+    #|D12/20/2026
+    #|T-18.00
+    #|P  subway 
+    #|LTransit
+    #|^
+    #|D12/21/2026
+    #|T-9.50
+    #|PCoffee
+    #|^
+  let doc = @qif.parse(qif).document
+  let clean = @qif.deduplicate(doc)
+  assert_eq(clean.transactions.length(), 2)
+  assert_eq(clean.transactions[0].payee, "Subway")
+  assert_eq(clean.transactions[1].payee, "Coffee")
+}
+
+///|
+test "to_json escapes special characters and emits exact cents" {
+  let qif =
+    #|!Account
+    #|NMain "Primary"
+    #|TBank
+    #|^
+    #|!Type:Bank
+    #|D12/24/2026
+    #|T-12.34
+    #|PBook\\Shop
+    #|MQuote "test"
+    #|SReading
+    #|$-12.34
+    #|^
+  let doc = @qif.parse(qif).document
+  let j = @qif.to_json(doc)
+  assert_true(j.contains("\"name\":\"Main \\\"Primary\\\"\""))
+  assert_true(j.contains("\"cents\":-1234"))
+  assert_true(j.contains("\"formatted\":\"-12.34\""))
+  assert_true(j.contains("\"payee\":\"Book\\\\\\\\Shop\""))
+  assert_true(j.contains("\"splits\":[{\"category\":\"Reading\""))
+}
+
+///|
+test "parser handles AutoSwitch directives, unknown fields, and empty input" {
+  assert_eq(@qif.parse("").document.transactions.length(), 0)
+  let qif =
+    #|!Option:AutoSwitch
+    #|!Clear:AutoSwitch
+    #|!Type:Oth A
+    #|D2026-12-24
+    #|T($1,200.50)
+    #|PAsset Adjust
+    #|ZUnknownTag
+    #|^
+  let res = @qif.parse(qif)
+  assert_eq(res.document.transactions.length(), 1)
+  assert_eq(res.document.transactions[0].section, OthA)
+  assert_eq(
+    res.document.transactions[0].amount,
+    Some(@qif.Money::from_cents(-120050L)),
+  )
+  let codes = res.diagnostics.map(fn(d) { d.code })
+  assert_true(codes.contains("UNKNOWN_FIELD"))
+}
+
+///|
+test "parser detects invalid dates, invalid money, and missing split amount" {
+  let bad =
+    #|!Type:Bank
+    #|D99/99/2026
+    #|Tnot_a_number
+    #|PBroken
+    #|SFood
+    #|ESplit without dollar amount
+    #|^
+  let res = @qif.parse_and_validate(bad)
+  let codes = res.diagnostics.map(fn(d) { d.code })
+  assert_true(codes.contains("INVALID_DATE"))
+  assert_true(codes.contains("INVALID_MONEY"))
+  assert_true(codes.contains("SPLIT_MISSING_AMOUNT"))
+}
+
+///|
+test "parse_date supports YMD order and 1970-1999 two-digit years" {
+  assert_eq(
+    @qif.parse_date("98/07/04", order=YMD),
+    Some({ year: 1998, month: 7, day: 4, }),
+  )
+  assert_eq(
+    @qif.parse_date("07/04/98", order=MDY),
+    Some({ year: 1998, month: 7, day: 4, }),
+  )
+  assert_eq(
+    @qif.parse_date("04/07/26", order=DMY),
+    Some({ year: 2026, month: 7, day: 4, }),
+  )
+}

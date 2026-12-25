@@ -8,6 +8,10 @@ import {
 // Values
 pub fn days_in_month(Int32, Int32) -> Int32
 
+pub fn deduplicate(QifDocument) -> QifDocument
+
+pub fn filter_transactions(QifDocument, TransactionFilter) -> Array[Transaction]
+
 pub fn find_duplicates(QifDocument) -> Array[DuplicateGroup]
 
 pub fn format_qif(QifDocument) -> String
@@ -22,11 +26,19 @@ pub fn parse_date(String, order? : DateOrder) -> QifDate?
 
 pub fn parse_money(String) -> Money?
 
+pub fn sort_by_date(Array[Transaction]) -> Array[Transaction]
+
 pub fn summarize_by_category(QifDocument) -> Array[CategorySummary]
+
+pub fn summarize_by_month(QifDocument) -> Array[MonthlySummary]
+
+pub fn summarize_investments(QifDocument) -> Array[InvestmentSummary]
 
 pub fn to_beancount(QifDocument, default_account? : String, currency? : String) -> String
 
 pub fn to_csv(QifDocument) -> String
+
+pub fn to_json(QifDocument) -> String
 
 pub fn transaction_fingerprint(Transaction) -> String
 
@@ -99,6 +111,16 @@ pub(all) struct DuplicateGroup {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct InvestmentSummary {
+  security : String
+  buy_count : Int32
+  sell_count : Int32
+  dividend_count : Int32
+  total_commission : Money
+  net_cashflow : Money
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct Money {
   cents : Int64
 }
@@ -109,6 +131,16 @@ pub fn Money::is_zero(Self) -> Bool
 pub fn Money::neg(Self) -> Self
 pub fn Money::sub(Self, Self) -> Self
 pub fn Money::zero() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct MonthlySummary {
+  year : Int32
+  month : Int32
+  count : Int32
+  income : Money
+  expense : Money
+  net : Money
+}
 
 #derive(Eq, @debug.Debug)
 pub(all) struct ParseResult {
@@ -122,6 +154,7 @@ pub(all) struct QifDate {
   month : Int32
   day : Int32
 }
+pub fn QifDate::compare(Self, Self) -> Int32
 pub fn QifDate::is_valid(Self) -> Bool
 pub fn QifDate::to_iso(Self) -> String
 pub fn QifDate::to_qif(Self) -> String
@@ -182,6 +215,20 @@ pub(all) struct Transaction {
   commission : Money?
   start_line : Int32
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TransactionFilter {
+  section : SectionType?
+  account_name : String?
+  category_prefix : String?
+  payee_contains : String?
+  start_date : QifDate?
+  end_date : QifDate?
+  min_amount : Money?
+  max_amount : Money?
+  cleared : ClearedStatus?
+}
+pub fn TransactionFilter::all() -> Self
 
 // Type aliases
 

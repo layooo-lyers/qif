@@ -6,7 +6,7 @@ fn main {
     #|TBank
     #|^
     #|!Type:Bank
-    #|D12/20'26
+    #|D11/25'26
     #|T2,500.00
     #|PRemote Payroll
     #|LSalary
@@ -35,21 +35,20 @@ fn main {
   println("Diagnostics: " + res.diagnostics.length().to_string())
   let dups = @qif.find_duplicates(res.document)
   println("Duplicate groups: " + dups.length().to_string())
-  let summary = @qif.summarize_by_category(res.document)
-  println("--- Category Summary ---")
-  for s in summary {
+  let clean = @qif.deduplicate(res.document)
+  println("After deduplicate: " + clean.transactions.length().to_string())
+  println("--- Monthly Summary ---")
+  for m in @qif.summarize_by_month(clean) {
     println(
-      s.category +
+      m.year.to_string() +
+      "-" +
+      m.month.to_string() +
       " | count=" +
-      s.count.to_string() +
-      " | income=" +
-      s.income.format() +
-      " | expense=" +
-      s.expense.format() +
+      m.count.to_string() +
       " | net=" +
-      s.net.format(),
+      m.net.format(),
     )
   }
-  println("--- Beancount Export ---")
-  println(@qif.to_beancount(res.document))
+  println("--- JSON Preview ---")
+  println(@qif.to_json(clean))
 }
