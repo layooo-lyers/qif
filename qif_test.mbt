@@ -555,3 +555,105 @@ test "parse_date supports YMD order and 1970-1999 two-digit years" {
     Some({ year: 2026, month: 7, day: 4, }),
   )
 }
+
+///|
+test "merge_documents combines monthly QIF exports and removes overlapping duplicates" {
+  let nov =
+    #|!Account
+    #|NChecking
+    #|TBank
+    #|^
+    #|!Type:Bank
+    #|D11/28/2026
+    #|T-50.00
+    #|PBookstore
+    #|^
+    #|D11/30/2026
+    #|T-25.00
+    #|PCoffee
+    #|^
+  let dec =
+    #|!Account
+    #|NChecking
+    #|TBank
+    #|^
+    #|!Type:Bank
+    #|D11/30/2026
+    #|T-25.00
+    #|P coffee
+    #|^
+    #|D12/05/2026
+    #|T1500.00
+    #|PPayroll
+    #|^
+  let d1 = @qif.parse(nov).document
+  let d2 = @qif.parse(dec).document
+  let merged = @qif.merge_documents([d1, d2])
+  assert_eq(merged.accounts.length(), 1)
+  assert_eq(merged.transactions.length(), 3)
+  let merged_raw = @qif.merge_documents([d1, d2], deduplicate_txs=false)
+  assert_eq(merged_raw.transactions.length(), 4)
+}
+
+///|
+test "reconcile_account verifies balanced and unbalanced statements including uncleared items" {
+  let qif =
+    #|!Account
+    #|NChecking
+    #|TBank
+    #|^
+    #|!Type:Bank
+    #|D12/01/2026
+    #|T1000.00
+    #|PSalary
+    #|CR
+    #|^
+    #|D12/05/2026
+    #|T-250.50
+    #|PRent
+    #|Cc
+    #|^
+    #|D12/20/2026
+    #|T-49.50
+    #|PPending Order
+    #|^
+  let doc = @qif.parse(qif).document
+  let rep = @qif.reconcile_account(
+    doc,
+    @qif.Money::from_cents(50000L),
+    @qif.Money::from_cents(124950L),
+    account_name="Checking",
+  )
+  assert_eq(rep.transaction_count, 3)
+  assert_eq(rep.cleared_count, 2)
+  assert_eq(rep.uncleared_count, 1)
+  assert_true(rep.is_cleared_balanced)
+  assert_true(!rep.is_balanced)
+  assert_eq(rep.discrepancy, @qif.Money::from_cents(-4950L))
+}
+
+///|
+test "summarize_by_payee groups case-insensitively and sorts by volume descending" {
+  let qif =
+    #|!Type:Bank
+    #|D12/01/2026
+    #|T-15.00
+    #|PCoffee Shop
+    #|^
+    #|D12/02/2026
+    #|T-200.00
+    #|PSuperMarket
+    #|^
+    #|D12/03/2026
+    #|T-25.00
+    #|Pcoffee shop
+    #|^
+  let doc = @qif.parse(qif).document
+  let payees = @qif.summarize_by_payee(doc)
+  assert_eq(payees.length(), 2)
+  assert_eq(payees[0].payee, "SuperMarket")
+  assert_eq(payees[0].expense, @qif.Money::from_cents(20000L))
+  assert_eq(payees[1].payee, "Coffee Shop")
+  assert_eq(payees[1].count, 2)
+  assert_eq(payees[1].expense, @qif.Money::from_cents(4000L))
+}

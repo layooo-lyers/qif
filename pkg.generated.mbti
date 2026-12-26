@@ -18,6 +18,8 @@ pub fn format_qif(QifDocument) -> String
 
 pub fn is_leap_year(Int32) -> Bool
 
+pub fn merge_documents(Array[QifDocument], deduplicate_txs? : Bool) -> QifDocument
+
 pub fn parse(String, date_order? : DateOrder) -> ParseResult
 
 pub fn parse_and_validate(String, date_order? : DateOrder) -> ParseResult
@@ -26,11 +28,15 @@ pub fn parse_date(String, order? : DateOrder) -> QifDate?
 
 pub fn parse_money(String) -> Money?
 
+pub fn reconcile_account(QifDocument, Money, Money, account_name? : String) -> ReconciliationReport
+
 pub fn sort_by_date(Array[Transaction]) -> Array[Transaction]
 
 pub fn summarize_by_category(QifDocument) -> Array[CategorySummary]
 
 pub fn summarize_by_month(QifDocument) -> Array[MonthlySummary]
+
+pub fn summarize_by_payee(QifDocument) -> Array[PayeeSummary]
 
 pub fn summarize_investments(QifDocument) -> Array[InvestmentSummary]
 
@@ -149,6 +155,15 @@ pub(all) struct ParseResult {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct PayeeSummary {
+  payee : String
+  count : Int32
+  income : Money
+  expense : Money
+  net : Money
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct QifDate {
   year : Int32
   month : Int32
@@ -164,6 +179,22 @@ pub(all) struct QifDocument {
   accounts : Array[AccountRecord]
   categories : Array[CategoryRecord]
   transactions : Array[Transaction]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ReconciliationReport {
+  account_name : String
+  opening_balance : Money
+  expected_closing : Money
+  computed_closing : Money
+  cleared_closing : Money
+  discrepancy : Money
+  cleared_discrepancy : Money
+  is_balanced : Bool
+  is_cleared_balanced : Bool
+  transaction_count : Int32
+  cleared_count : Int32
+  uncleared_count : Int32
 }
 
 #derive(Eq, @debug.Debug)
