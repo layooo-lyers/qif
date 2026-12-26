@@ -14,10 +14,11 @@ Zero external dependencies · Cross-target (`wasm`, `wasm-gc`, `js`, `native`) �
   - Parses `$1,234.56`, `-42.5`, `(99.95)` accounting negatives into integer cents (`Int64`) with zero floating-point drift.
 - **Line-Accurate Diagnostics & Financial Validation (`validate`, `parse_and_validate`)**:
   - Detects missing section headers, unterminated records, invalid dates/amounts, `T`/`U` amount mismatches, and split sum mismatches (`SPLIT_SUM_MISMATCH`).
-- **Query, Sort, Deduplication & Analytics (v0.2.0)**:
+- **Query, Sort, Deduplication & Analytics (v0.2.0–v0.3.0)**:
   - `filter_transactions` (filter by section, account, category prefix, payee substring, date range, amount range, cleared status) & `sort_by_date`.
-  - `find_duplicates` & `deduplicate` via deterministic normalized fingerprints.
-  - `summarize_by_category`, `summarize_by_month`, and `summarize_investments` (`!Type:Invst` buys/sells/dividends/commissions).
+  - `find_duplicates`, `deduplicate`, and `merge_documents` (combine multi-month bank statements with automatic deduplication).
+  - `reconcile_account` (verify opening + cleared/all transactions against expected closing balance with exact `Int64` discrepancy reporting).
+  - `summarize_by_category`, `summarize_by_month`, `summarize_by_payee`, and `summarize_investments`.
 - **Lossless Serialization & Export**:
   - `format_qif` for canonical QIF round-trip formatting.
   - `to_json` for RFC 8259 JSON with exact `cents` and formatted strings.
