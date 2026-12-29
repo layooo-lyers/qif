@@ -657,3 +657,59 @@ test "summarize_by_payee groups case-insensitively and sorts by volume descendin
   assert_eq(payees[1].count, 2)
   assert_eq(payees[1].expense, @qif.Money::from_cents(4000L))
 }
+
+///|
+test "to_ledger exports balanced Ledger/hledger entries with splits and transfers" {
+  let qif =
+    #|!Account
+    #|NChecking
+    #|TBank
+    #|^
+    #|!Type:Bank
+    #|D12/29/2026
+    #|T-200.00
+    #|PTransfer & Coffee
+    #|MMonthly move
+    #|CR
+    #|S[Savings]
+    #|$-180.00
+    #|SFood:Coffee
+    #|$-20.00
+    #|^
+  let doc = @qif.parse(qif).document
+  let ledger = @qif.to_ledger(doc, currency="$")
+  assert_true(ledger.contains("2026/12/29 * Transfer & Coffee"))
+  assert_true(ledger.contains("    ; Monthly move"))
+  assert_true(ledger.contains("    Assets:Checking    $-200.00"))
+  assert_true(ledger.contains("    Assets:Savings    $180.00"))
+  assert_true(ledger.contains("    Expenses:Food:Coffee    $20.00"))
+}
+
+///|
+test "find_transfers extracts both top-level and split inter-account transfers" {
+  let qif =
+    #|!Type:Bank
+    #|D12/01/2026
+    #|T-500.00
+    #|PBank Transfer
+    #|L[Savings]
+    #|^
+    #|D12/02/2026
+    #|T-20.00
+    #|PCafe
+    #|LFood
+    #|^
+    #|D12/03/2026
+    #|T-100.00
+    #|PMixed
+    #|S[Wallet]
+    #|$-60.00
+    #|SFood
+    #|$-40.00
+    #|^
+  let doc = @qif.parse(qif).document
+  let transfers = @qif.find_transfers(doc)
+  assert_eq(transfers.length(), 2)
+  assert_eq(transfers[0].payee, "Bank Transfer")
+  assert_eq(transfers[1].payee, "Mixed")
+}
