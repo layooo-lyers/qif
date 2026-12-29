@@ -19,11 +19,11 @@ Zero external dependencies Â· Cross-target (`wasm`, `wasm-gc`, `js`, `native`) Â
   - `find_duplicates`, `deduplicate`, and `merge_documents` (combine multi-month bank statements with automatic deduplication).
   - `reconcile_account` (verify opening + cleared/all transactions against expected closing balance with exact `Int64` discrepancy reporting).
   - `summarize_by_category`, `summarize_by_month`, `summarize_by_payee`, and `summarize_investments`.
-- **Lossless Serialization & Export**:
+- **Lossless Serialization & Export (v0.4.0)**:
   - `format_qif` for canonical QIF round-trip formatting.
   - `to_json` for RFC 8259 JSON with exact `cents` and formatted strings.
   - `to_csv` for RFC 4180 CSV export.
-  - `to_beancount` for balanced Beancount double-entry postings (including split transactions and `[Account]` transfers).
+  - `to_beancount` & `to_ledger` for balanced Beancount and Ledger/hledger double-entry postings (including split transactions and `[Account]` transfers, plus `find_transfers`).
 
 ## Installation & Quick Start
 
