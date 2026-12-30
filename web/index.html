@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QIF Studio — Powered by MoonBit (layooo-lyers/qif)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #0b1222;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --ok: #22c55e;
+      --ok-bg: rgba(34, 197, 94, 0.14);
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.14);
+      --err: #ef4444;
+      --err-bg: rgba(239, 68, 68, 0.14);
+      --radius: 10px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, #131c31 0%, #0f172a 100%);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .subtitle {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .toolbar {
+      padding: 12px 24px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .group-label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+
+    button, select {
+      font-family: var(--sans);
+      font-size: 0.85rem;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 6px 12px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    button:hover, select:hover {
+      border-color: var(--accent);
+    }
+    button.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--accent);
+      color: #e0f2fe;
+    }
+    button.primary {
+      background: var(--accent);
+      color: #082f49;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    button.primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    label.toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      padding: 5px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      user-select: none;
+    }
+    label.toggle input { accent-color: var(--accent); }
+
+    main {
+      flex: 1;
+      padding: 16px 24px 24px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      max-width: 1600px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    @media (max-width: 960px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 440px;
+    }
+    .panel-header {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.5);
+    }
+    .panel-title {
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    .panel-meta {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    textarea, pre.output {
+      flex: 1;
+      margin: 0;
+      padding: 14px;
+      background: var(--surface-2);
+      color: #e2e8f0;
+      border: none;
+      outline: none;
+      font-family: var(--mono);
+      font-size: 0.83rem;
+      line-height: 1.5;
+      resize: none;
+      overflow: auto;
+      white-space: pre;
+      tab-size: 2;
+    }
+
+    .stats-bar {
+      grid-column: 1 / -1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .stats-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .status-ok { background: var(--ok-bg); color: var(--ok); border: 1px solid rgba(34, 197, 94, 0.35); }
+    .status-warn { background: var(--warn-bg); color: var(--warn); border: 1px solid rgba(245, 158, 11, 0.35); }
+    .status-err { background: var(--err-bg); color: var(--err); border: 1px solid rgba(239, 68, 68, 0.35); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+    }
+    .kpi {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .kpi-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .kpi-val {
+      font-size: 1.05rem;
+      font-weight: 700;
+      font-family: var(--mono);
+      margin-top: 4px;
+    }
+    .kpi-val.pos { color: var(--ok); }
+    .kpi-val.neg { color: #f87171; }
+
+    .issues-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .issue {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      padding: 7px 10px;
+      border-radius: 6px;
+      border-left: 3px solid var(--err);
+      background: var(--err-bg);
+    }
+    .issue.warning {
+      border-left-color: var(--warn);
+      background: var(--warn-bg);
+    }
+
+    footer {
+      text-align: center;
+      padding: 12px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>QIF Studio</h1>
+      <span class="badge">MoonBit JS · v0.6.0</span>
+    </div>
+    <div class="subtitle">
+      100% client-side QIF parser, fixed-point validator &amp; Beancount / Ledger / JSON / CSV converter
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div class="group">
+      <span class="group-label">Presets</span>
+      <button data-preset="bank" class="active">Bank Statement</button>
+      <button data-preset="ccard">Credit Card Splits</button>
+      <button data-preset="invst">Investment Portfolio</button>
+      <button data-preset="messy">Diagnostics &amp; Dedup Demo</button>
+      <label style="cursor:pointer;">
+        <input id="fileInput" type="file" accept=".qif,.txt" style="display:none;" />
+        <button type="button" id="uploadBtn">Upload .qif</button>
+      </label>
+    </div>
+
+    <div class="group">
+      <span class="group-label">Output</span>
+      <select id="formatSelect" aria-label="Output format">
+        <option value="beancount">Beancount (.beancount)</option>
+        <option value="ledger">Ledger / hledger (.ledger)</option>
+        <option value="json">JSON (.json)</option>
+        <option value="csv">CSV (.csv)</option>
+        <option value="qif">Canonical QIF (.qif)</option>
+      </select>
+      <label class="toggle"><input type="checkbox" id="dedupToggle" /> Deduplicate</label>
+      <label class="toggle"><input type="checkbox" id="sortToggle" /> Sort by Date</label>
+    </div>
+  </div>
+
+  <main>
+    <section class="stats-bar" aria-live="polite">
+      <div class="stats-top">
+        <div id="statusPill" class="status-pill status-ok">Loading MoonBit runtime…</div>
+        <div id="catSummary" class="panel-meta"></div>
+      </div>
+      <div class="kpi-grid" id="kpiGrid"></div>
+      <div class="issues-list" id="issuesList"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <span class="panel-title">QIF Input</span>
+        <span class="panel-meta" id="inputMeta">0 lines</span>
+      </div>
+      <textarea id="qifInput" spellcheck="false" placeholder="Paste QIF data here..."></textarea>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <span class="panel-title" id="outputTitle">Beancount Output</span>
+        <div class="group">
+          <button id="copyBtn">Copy</button>
+          <button id="downloadBtn" class="primary">Download</button>
+        </div>
+      </div>
+      <pre id="qifOutput" class="output"></pre>
+    </section>
+  </main>
+
+  <footer>
+    Built with <a href="https://www.moonbitlang.com" target="_blank" rel="noopener">MoonBit</a> ·
+    Package <a href="https://mooncakes.io/docs/layooo-lyers/qif" target="_blank" rel="noopener">layooo-lyers/qif</a> ·
+    Exact Int64 integer-cent arithmetic, zero external dependencies
+  </footer>
+
+  <script type="module">
+    import { qif_convert, qif_validate_json } from "./qif_web.js";
+
+    const PRESETS = {
+      bank: `!Type:Cat
+NSalary
+DMonthly payroll deposit
+I
+^
+NHousing:Rent
+DMonthly apartment rent
+E
+B1800.00
+^
+NFood:Groceries
+DSupermarket and fresh produce
+E
+B600.00
+^
+!Account
+NMain Checking
+TBank
+DPrimary household checking account
+$4,215.40
+/12/31/2026
+^
+!Type:Bank
+D12/01/2026
+T3,850.00
+CR
+NDD-1201
+PAcme Systems Inc.
+MDecember biweekly payroll
+LSalary
+^
+D12/02/2026
+T-1,800.00
+CR
+N1051
+PBayview Property Management
+MDecember apartment rent
+LHousing:Rent
+^
+D12/05/2026
+T-142.85
+CR
+PTrader Joe's #118
+MWeekly groceries
+LFood:Groceries
+^
+D12/12/2026
+T-500.00
+CR
+PAutomatic Savings Transfer
+MMonthly emergency fund contribution
+L[High-Yield Savings]
+^
+D12/15/2026
+T3,850.00
+CR
+NDD-1215
+PAcme Systems Inc.
+MDecember second payroll
+LSalary
+^
+D12/22/2026
+T-1,250.00
+Cc
+PChase Sapphire Payment
+MStatement autopay
+L[Sapphire Reserve]
+^`,
+
+      ccard: `!Account
+NSapphire Reserve
+TCCard
+DPrimary travel and dining rewards card
+L15,000.00
+$-1,284.70
+/12/31/2026
+^
+!Type:CCard
+D12/03'26
+T-248.60
+CR
+PCostco Wholesale #471
+MBulk household and groceries run
+SFood:Groceries
+EFresh produce, coffee beans, olive oil
+$-152.40
+SHousehold:Supplies
+EPaper goods and laundry detergent
+$-64.20
+SHealth:PersonalCare
+EVitamins and pharmacy
+$-32.00
+^
+D12/07'26
+T-86.50
+CR
+PBlue Bottle & Bakery
+MTeam breakfast and gift beans
+SFood:Dining
+ECoffee and pastries
+$-38.50
+SGifts
+ERoasted coffee gift box
+$-48.00
+^
+D12/11'26
+T-412.00
+CR
+PDelta Air Lines
+MHoliday round-trip flight SFO-SEA
+STravel:Airfare
+EMain cabin ticket
+$-377.00
+STravel:Fees
+ESeat selection
+$-35.00
+^
+D12/22'26
+T1,250.00
+Cc
+PPayment Thank You - Web
+MChecking autopay transfer
+L[Main Checking]
+^`,
+
+      invst: `!Account
+NFidelity Brokerage
+TInvst
+DLong-term index and equity brokerage account
+$48,920.15
+/12/31/2026
+^
+!Type:Invst
+D10/05/2026
+NBuy
+YVTI
+I284.50
+Q20
+T5,694.95
+O4.95
+MQuarterly core US total market ETF purchase
+CR
+^
+D11/12/2026
+NDiv
+YAAPL
+T37.50
+MQ4 cash dividend distribution
+CR
+^
+D12/09/2026
+NSell
+YAAPL
+I246.00
+Q5
+T1,225.05
+O4.95
+MTrim position for year-end rebalancing
+CR
+^
+D12/22/2026
+NDiv
+YVTI
+T98.40
+MYear-end ETF dividend payout
+Cc
+^`,
+
+      messy: `!Account
+NMain Checking
+TBank
+^
+!Type:Bank
+D12/21'26
+T-125.50
+PSuperMarket
+MWeekly groceries (duplicate entry #1)
+SGroceries
+$-95.50
+SHousehold
+$-30.00
+^
+D12/21'26
+T-125.50
+P  supermarket 
+MOverlapping statement export (duplicate #2)
+LShopping
+^
+D12/18'26
+T-100.00
+PBroken Split Store
+SFood
+$-60.00
+SOther
+$-25.00
+^`
+    };
+
+    const EXT_MAP = {
+      beancount: { ext: "beancount", label: "Beancount Output" },
+      ledger: { ext: "ledger", label: "Ledger / hledger Output" },
+      json: { ext: "json", label: "JSON Output" },
+      csv: { ext: "csv", label: "CSV Output" },
+      qif: { ext: "qif", label: "Canonical QIF Output" }
+    };
+
+    const qifInput = document.getElementById("qifInput");
+    const qifOutput = document.getElementById("qifOutput");
+    const formatSelect = document.getElementById("formatSelect");
+    const dedupToggle = document.getElementById("dedupToggle");
+    const sortToggle = document.getElementById("sortToggle");
+    const statusPill = document.getElementById("statusPill");
+    const kpiGrid = document.getElementById("kpiGrid");
+    const issuesList = document.getElementById("issuesList");
+    const inputMeta = document.getElementById("inputMeta");
+    const outputTitle = document.getElementById("outputTitle");
+    const catSummary = document.getElementById("catSummary");
+    const copyBtn = document.getElementById("copyBtn");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const uploadBtn = document.getElementById("uploadBtn");
+    const fileInput = document.getElementById("fileInput");
+
+    function render() {
+      const text = qifInput.value;
+      const lines = text ? text.split(/\r?\n/).length : 0;
+      inputMeta.textContent = `${lines} lines · ${text.length} chars`;
+
+      const fmt = formatSelect.value;
+      const dedup = dedupToggle.checked;
+      const sort = sortToggle.checked;
+      outputTitle.textContent = EXT_MAP[fmt].label;
+
+      const report = JSON.parse(qif_validate_json(text));
+      const converted = qif_convert(text, fmt, dedup, sort);
+      qifOutput.textContent = converted;
+
+      if (report.error_count > 0) {
+        statusPill.className = "status-pill status-err";
+        statusPill.textContent = `${report.error_count} Error(s), ${report.warning_count} Warning(s)`;
+      } else if (report.warning_count > 0) {
+        statusPill.className = "status-pill status-warn";
+        statusPill.textContent = `Valid with ${report.warning_count} Warning(s)`;
+      } else {
+        statusPill.className = "status-pill status-ok";
+        statusPill.textContent = "Valid QIF · 0 Errors";
+      }
+
+      const st = report.stats;
+      const netNeg = st.net_total.startsWith("-");
+      kpiGrid.innerHTML = `
+        <div class="kpi"><div class="kpi-label">Transactions</div><div class="kpi-val">${st.transactions}</div></div>
+        <div class="kpi"><div class="kpi-label">Income</div><div class="kpi-val pos">${st.total_income}</div></div>
+        <div class="kpi"><div class="kpi-label">Expense</div><div class="kpi-val neg">${st.total_expense}</div></div>
+        <div class="kpi"><div class="kpi-label">Net Total</div><div class="kpi-val ${netNeg ? "neg" : "pos"}">${st.net_total}</div></div>
+        <div class="kpi"><div class="kpi-label">Duplicates</div><div class="kpi-val">${st.duplicate_groups}</div></div>
+        <div class="kpi"><div class="kpi-label">Transfers</div><div class="kpi-val">${st.transfers}</div></div>
+      `;
+
+      catSummary.textContent = report.categories.length > 0
+        ? `Top categories: ${report.categories.slice(0, 4).map(c => `${c.category} (${c.net})`).join(" · ")}`
+        : "";
+
+      issuesList.innerHTML = report.issues.map(issue => {
+        const cls = issue.severity === "warning" ? "issue warning" : "issue";
+        return `<div class="${cls}">line ${issue.line}: [${issue.severity.toUpperCase()} ${issue.code}] ${issue.message}</div>`;
+      }).join("");
+    }
+
+    document.querySelectorAll("button[data-preset]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("button[data-preset]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        qifInput.value = PRESETS[btn.dataset.preset];
+        render();
+      });
+    });
+
+    qifInput.addEventListener("input", render);
+    formatSelect.addEventListener("change", render);
+    dedupToggle.addEventListener("change", render);
+    sortToggle.addEventListener("change", render);
+
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(qifOutput.textContent);
+        const orig = copyBtn.textContent;
+        copyBtn.textContent = "Copied!";
+        setTimeout(() => (copyBtn.textContent = orig), 1200);
+      } catch {
+        copyBtn.textContent = "Copy failed";
+      }
+    });
+
+    downloadBtn.addEventListener("click", () => {
+      const fmt = formatSelect.value;
+      const blob = new Blob([qifOutput.textContent], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `export.${EXT_MAP[fmt].ext}`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    uploadBtn.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      qifInput.value = await file.text();
+      document.querySelectorAll("button[data-preset]").forEach(b => b.classList.remove("active"));
+      render();
+    });
+
+    // Initial load
+    qifInput.value = PRESETS.bank;
+    render();
+  </script>
+</body>
+</html>

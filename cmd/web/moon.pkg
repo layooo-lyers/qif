@@ -1,0 +1,7 @@
+import {
+  "layooo-lyers/qif",
+}
+
+supported_targets = "js"
+
+pkgtype(kind: "foreign_library")
