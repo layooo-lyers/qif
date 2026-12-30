@@ -1,46 +1,64 @@
 # layooo-lyers/qif
 
-Pure MoonBit **QIF (Quicken Interchange Format)** parser, fixed-point financial validator, query/analytics engine, duplicate detector, and JSON / CSV / Beancount converter.
+Pure MoonBit **QIF (Quicken Interchange Format)** parser, exact fixed-point financial validator, multi-account reconciler, query/analytics engine, duplicate detector, and **JSON / CSV / Beancount / Ledger** converter.
 
-纯 MoonBit 编写的 **QIF 金融账单解析、定点分校验、筛选统计、去重与 JSON / CSV / Beancount 转换库**。
+纯 MoonBit 编写的 **QIF 金融账单解析、定点分校验、多账户对账、筛选统计、去重与 JSON / CSV / Beancount / Ledger 转换库**。
 
-Zero external dependencies · Cross-target (`wasm`, `wasm-gc`, `js`, `native`) · Exact integer-cent (`Int64`) arithmetic.
+- **Zero external dependencies** · Cross-target (`wasm`, `wasm-gc`, `js`, `native`)
+- **Exact `Int64` integer-cent arithmetic** — zero IEEE-754 floating-point drift (`0.10 + 0.20 == 0.30`)
+- **Never panics on messy bank exports** — recovers gracefully with line-accurate `Diagnostic` items
 
-## Features
+## Why This Library?
 
-- **Full QIF Parsing (`parse`)**: Supports `!Account`, `!Type:Bank`, `!Type:CCard`, `!Type:Cash`, `!Type:Oth A`, `!Type:Oth L`, `!Type:Invst`, `!Type:Cat`, `!Option:AutoSwitch`, multi-line addresses (`A`), and split transactions (`S`/`E`/`$`).
-- **Flexible Date & Exact Fixed-Point Money**:
-  - Parses `MM/DD/YYYY`, `DD/MM/YYYY`, `YYYY-MM-DD`, 2-digit years, and Quicken Y2K apostrophe years (`12/24'26`, `3/ 5' 6`) with Gregorian leap-year validation.
-  - Parses `$1,234.56`, `-42.5`, `(99.95)` accounting negatives into integer cents (`Int64`) with zero floating-point drift.
-- **Line-Accurate Diagnostics & Financial Validation (`validate`, `parse_and_validate`)**:
-  - Detects missing section headers, unterminated records, invalid dates/amounts, `T`/`U` amount mismatches, and split sum mismatches (`SPLIT_SUM_MISMATCH`).
-- **Query, Sort, Deduplication & Analytics (v0.2.0–v0.3.0)**:
-  - `filter_transactions` (filter by section, account, category prefix, payee substring, date range, amount range, cleared status) & `sort_by_date`.
-  - `find_duplicates`, `deduplicate`, and `merge_documents` (combine multi-month bank statements with automatic deduplication).
-  - `reconcile_account` (verify opening + cleared/all transactions against expected closing balance with exact `Int64` discrepancy reporting).
-  - `summarize_by_category`, `summarize_by_month`, `summarize_by_payee`, and `summarize_investments`.
-- **Lossless Serialization & Export (v0.4.0)**:
-  - `format_qif` for canonical QIF round-trip formatting.
-  - `to_json` for RFC 8259 JSON with exact `cents` and formatted strings.
-  - `to_csv` for RFC 4180 CSV export.
-  - `to_beancount` & `to_ledger` for balanced Beancount and Ledger/hledger double-entry postings (including split transactions and `[Account]` transfers, plus `find_transfers`).
+Real-world bank, credit card, and brokerage QIF exports are notoriously inconsistent: mixed `MM/DD/YYYY` / `DD/MM/YYYY` / ISO dates, Quicken Y2K apostrophe years (`12/24'26`, `3/ 5' 6`), accounting parenthesized negatives (`($1,234.56)`), CRLF/UTF-8 BOM prefixes, multi-way split transactions, and overlapping monthly statement exports. `layooo-lyers/qif` provides a single, self-contained MoonBit toolkit for personal finance pipelines, plain-text accounting migrations (Beancount / Ledger / hledger), and automated statement auditing.
 
-## Installation & Quick Start
+## Module Architecture
+
+| File | Responsibility |
+| --- | --- |
+| `types.mbt` | Core domain models (`QifDate`, `Money`, `SectionType`, `ClearedStatus`, `Transaction`, `SplitItem`, `AccountRecord`, `CategoryRecord`, `QifDocument`, `Diagnostic`) |
+| `parser.mbt` | Single-pass state-machine QIF parser (`parse`), flexible Gregorian date parser (`parse_date`), and fixed-point money parser (`parse_money`) |
+| `audit.mbt` | Financial integrity validation (`validate`), duplicate detection & removal (`find_duplicates`, `deduplicate`, `transaction_fingerprint`), and category aggregation (`summarize_by_category`) |
+| `query.mbt` | Chronological sorting (`sort_by_date`), multi-criteria filtering (`filter_transactions`), and monthly / investment analytics (`summarize_by_month`, `summarize_investments`) |
+| `reconcile.mbt` | Multi-statement merging (`merge_documents`), statement balance reconciliation (`reconcile_account`), and payee analytics (`summarize_by_payee`) |
+| `serializer.mbt` | Lossless canonical QIF formatter (`format_qif`), RFC 4180 CSV exporter (`to_csv`), and balanced Beancount exporter (`to_beancount`) |
+| `ledger.mbt` | Balanced Ledger / hledger exporter (`to_ledger`) and inter-account transfer detector (`find_transfers`) |
+| `json_export.mbt` | RFC 8259 JSON exporter (`to_json`) preserving exact `cents` and formatted strings |
+| `qif.mbt` | Convenience facade (`parse_and_validate`, `QifDocument::stats`) |
+
+## Public API Quick Reference
+
+| Category | Public Functions & Methods |
+| --- | --- |
+| **Parsing & Primitives** | `parse`, `parse_and_validate`, `parse_date`, `parse_money`, `is_leap_year`, `days_in_month`, `Money::{from_cents, zero, add, sub, neg, is_zero, format}`, `QifDate::{is_valid, compare, to_iso, to_qif}` |
+| **Validation & Dedup** | `validate`, `transaction_fingerprint`, `find_duplicates`, `deduplicate`, `merge_documents` |
+| **Query & Analytics** | `filter_transactions`, `TransactionFilter::all`, `sort_by_date`, `find_transfers`, `QifDocument::stats`, `summarize_by_category`, `summarize_by_month`, `summarize_by_payee`, `summarize_investments` |
+| **Reconciliation** | `reconcile_account` (reports `opening_balance`, `computed_closing`, `cleared_closing`, `discrepancy`, `is_balanced`, `is_cleared_balanced`) |
+| **Export & Round-Trip** | `format_qif`, `to_csv`, `to_json`, `to_beancount`, `to_ledger` |
+
+## Installation
 
 ```bash
 moon add layooo-lyers/qif
-moon test --target all
-moon run cmd/main
 ```
+
+## Quick Start
+
+### 1. Parse, Validate, Deduplicate & Export
 
 ```moonbit check
 ///|
-test "quick start" {
+test "quick start parse validate and export" {
   let input =
+    #|!Account
+    #|NMain Checking
+    #|TBank
+    #|^
     #|!Type:Bank
     #|D12/24'26
     #|T-100.00
     #|PMarket
+    #|CR
     #|SFood:Groceries
     #|$-70.00
     #|SHousehold
@@ -49,15 +67,80 @@ test "quick start" {
   let res = @qif.parse_and_validate(input)
   assert_eq(res.diagnostics.length(), 0)
   let clean = @qif.deduplicate(res.document)
+  let st = clean.stats()
+  assert_eq(st.transaction_count, 1)
+  assert_eq(st.split_transaction_count, 1)
+  assert_eq(st.total_expense, @qif.Money::from_cents(10000L))
+
   let months = @qif.summarize_by_month(clean)
   assert_eq(months.length(), 1)
-  let csv = @qif.to_csv(clean)
-  assert_true(csv.contains("Market"))
-  let json = @qif.to_json(clean)
-  assert_true(json.contains("\"cents\":-10000"))
-  let beancount = @qif.to_beancount(clean, currency="USD")
-  assert_true(beancount.contains("Expenses:Food:Groceries  70.00 USD"))
+  assert_true(@qif.to_csv(clean).contains("Market"))
+  assert_true(@qif.to_json(clean).contains("\"cents\":-10000"))
+  assert_true(
+    @qif.to_beancount(clean, currency="USD").contains(
+      "Expenses:Food:Groceries  70.00 USD",
+    ),
+  )
+  assert_true(
+    @qif.to_ledger(clean, currency="$").contains("Expenses:Household    $30.00"),
+  )
 }
+```
+
+### 2. Reconcile Account Statements
+
+```moonbit check
+///|
+test "quick start reconcile account" {
+  let stmt =
+    #|!Account
+    #|NChecking
+    #|TBank
+    #|^
+    #|!Type:Bank
+    #|D12/01/2026
+    #|T1,500.00
+    #|PPayroll
+    #|CR
+    #|^
+    #|D12/15/2026
+    #|T-450.25
+    #|PRent
+    #|Cc
+    #|^
+  let doc = @qif.parse(stmt).document
+  let report = @qif.reconcile_account(
+    doc,
+    @qif.Money::from_cents(50000L),
+    @qif.Money::from_cents(154975L),
+    account_name="Checking",
+  )
+  assert_true(report.is_balanced)
+  assert_true(report.discrepancy.is_zero())
+}
+```
+
+## Realistic Sample Files (`examples/`)
+
+The `examples/` directory provides three ready-to-use QIF datasets covering common personal-finance workflows:
+
+- [`examples/bank_statement.qif`](examples/bank_statement.qif) — Monthly checking statement with category definitions (`!Type:Cat`), payroll deposits, addresses, inter-account transfers (`L[High-Yield Savings]`), and cleared/pending statuses.
+- [`examples/credit_card_splits.qif`](examples/credit_card_splits.qif) — Credit card statement using Quicken apostrophe dates (`12/03'26`), multi-way split transactions (`S`/`E`/`$`), and checking autopay transfer.
+- [`examples/investment_portfolio.qif`](examples/investment_portfolio.qif) — Brokerage portfolio (`!Type:Invst`) with `Buy`, `Sell`, and `Div` actions, share prices (`I`), quantities (`Q`), and commissions (`O`).
+
+You can also run the bundled CLI demo:
+
+```bash
+moon run cmd/main
+```
+
+## Development & Testing
+
+```bash
+moon check --deny-warn
+moon test --target all
+moon info
+moon fmt
 ```
 
 ## License
