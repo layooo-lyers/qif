@@ -114,6 +114,17 @@ pub(all) struct Diagnostic {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct DocumentStats {
+  account_count : Int32
+  category_count : Int32
+  transaction_count : Int32
+  split_transaction_count : Int32
+  total_income : Money
+  total_expense : Money
+  net_total : Money
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct DuplicateGroup {
   fingerprint : String
   indices : Array[Int32]
@@ -184,6 +195,7 @@ pub(all) struct QifDocument {
   categories : Array[CategoryRecord]
   transactions : Array[Transaction]
 }
+pub fn QifDocument::stats(Self) -> DocumentStats
 
 #derive(Eq, @debug.Debug)
 pub(all) struct ReconciliationReport {

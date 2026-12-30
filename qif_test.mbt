@@ -713,3 +713,32 @@ test "find_transfers extracts both top-level and split inter-account transfers" 
   assert_eq(transfers[0].payee, "Bank Transfer")
   assert_eq(transfers[1].payee, "Mixed")
 }
+
+///|
+test "QifDocument::stats summarizes accounts, splits, and exact cashflow totals" {
+  let qif =
+    #|!Account
+    #|NChecking
+    #|TBank
+    #|^
+    #|!Type:Bank
+    #|D12/01/2026
+    #|T2000.00
+    #|PSalary
+    #|^
+    #|D12/15/2026
+    #|T-300.50
+    #|PStore
+    #|SFood
+    #|$-200.50
+    #|SHome
+    #|$-100.00
+    #|^
+  let st = @qif.parse(qif).document.stats()
+  assert_eq(st.account_count, 1)
+  assert_eq(st.transaction_count, 2)
+  assert_eq(st.split_transaction_count, 1)
+  assert_eq(st.total_income, @qif.Money::from_cents(200000L))
+  assert_eq(st.total_expense, @qif.Money::from_cents(30050L))
+  assert_eq(st.net_total, @qif.Money::from_cents(169950L))
+}
