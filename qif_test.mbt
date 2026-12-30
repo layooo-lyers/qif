@@ -742,3 +742,421 @@ test "QifDocument::stats summarizes accounts, splits, and exact cashflow totals"
   assert_eq(st.total_expense, @qif.Money::from_cents(30050L))
   assert_eq(st.net_total, @qif.Money::from_cents(169950L))
 }
+
+///|
+test "large-scale 500-transaction ledger parses, validates, and summarizes accurately" {
+  let buf = StringBuilder()
+  buf.write_string("!Account\nNMain Checking\nTBank\n^\n!Type:Bank\n")
+  let mut expected_inc = 0L
+  let mut expected_exp = 0L
+  for i = 0; i < 500; i = i + 1 {
+    let month = i % 12 + 1
+    let day = i % 28 + 1
+    let mm = if month < 10 {
+      "0" + month.to_string()
+    } else {
+      month.to_string()
+    }
+    let dd = if day < 10 { "0" + day.to_string() } else { day.to_string() }
+    buf.write_string("D" + mm + "/" + dd + "/2026\n")
+    if i % 10 == 0 {
+      // Income every 10th transaction: +100.00 + i cents
+      let cents = 10000L + i.to_int64()
+      expected_inc = expected_inc + cents
+      buf.write_string("T" + @qif.Money::from_cents(cents).format() + "\n")
+      buf.write_string("PPayroll #" + i.to_string() + "\n")
+      buf.write_string("LSalary\n")
+    } else {
+      // Expense: -(10.00 + i cents)
+      let cents = 1000L + i.to_int64()
+      expected_exp = expected_exp + cents
+      buf.write_string("T" + @qif.Money::from_cents(-cents).format() + "\n")
+      buf.write_string("PMerchant #" + i.to_string() + "\n")
+      buf.write_string("LFood:Groceries\n")
+    }
+    buf.write_string("CR\n^\n")
+  }
+  let res = @qif.parse_and_validate(buf.to_string())
+  assert_eq(res.diagnostics.length(), 0)
+  let st = res.document.stats()
+  assert_eq(st.transaction_count, 500)
+  assert_eq(st.total_income, @qif.Money::from_cents(expected_inc))
+  assert_eq(st.total_expense, @qif.Money::from_cents(expected_exp))
+  assert_eq(st.net_total, @qif.Money::from_cents(expected_inc - expected_exp))
+  let months = @qif.summarize_by_month(res.document)
+  assert_eq(months.length(), 12)
+  let cats = @qif.summarize_by_category(res.document)
+  assert_eq(cats.length(), 2)
+  assert_eq(@qif.deduplicate(res.document).transactions.length(), 500)
+}
+
+///|
+test "multi-account mixed document reconciles each account independently" {
+  let qif =
+    #|!Account
+    #|NChecking
+    #|TBank
+    #|^
+    #|!Type:Bank
+    #|D12/01/2026
+    #|T2,000.00
+    #|PEmployer
+    #|CR
+    #|^
+    #|D12/05/2026
+    #|T-500.00
+    #|PSavings Transfer
+    #|L[Savings]
+    #|Cc
+    #|^
+    #|D12/20/2026
+    #|T-75.25
+    #|PPending Utility
+    #|^
+    #|!Account
+    #|NSavings
+    #|TBank
+    #|^
+    #|!Type:Bank
+    #|D12/05/2026
+    #|T500.00
+    #|PFrom Checking
+    #|L[Checking]
+    #|CR
+    #|^
+    #|!Account
+    #|NTravel Card
+    #|TCCard
+    #|^
+    #|!Type:CCard
+    #|D12/10/2026
+    #|T-320.40
+    #|PAirline
+    #|CR
+    #|^
+  let doc = @qif.parse(qif).document
+  let chk = @qif.reconcile_account(
+    doc,
+    @qif.Money::from_cents(100000L),
+    @qif.Money::from_cents(250000L),
+    account_name="Checking",
+  )
+  assert_eq(chk.transaction_count, 3)
+  assert_eq(chk.cleared_count, 2)
+  assert_eq(chk.uncleared_count, 1)
+  assert_true(chk.is_cleared_balanced)
+  assert_true(!chk.is_balanced)
+  assert_eq(chk.discrepancy, @qif.Money::from_cents(-7525L))
+
+  let sav = @qif.reconcile_account(
+    doc,
+    @qif.Money::from_cents(500000L),
+    @qif.Money::from_cents(550000L),
+    account_name="Savings",
+  )
+  assert_eq(sav.transaction_count, 1)
+  assert_true(sav.is_balanced)
+
+  let cc = @qif.reconcile_account(
+    doc,
+    @qif.Money::from_cents(0L),
+    @qif.Money::from_cents(-32040L),
+    account_name="Travel Card",
+  )
+  assert_eq(cc.transaction_count, 1)
+  assert_true(cc.is_balanced)
+}
+
+///|
+test "complex multi-way splits with positive rebates and embedded transfers validate cleanly" {
+  let qif =
+    #|!Account
+    #|NSapphire
+    #|TCCard
+    #|^
+    #|!Type:CCard
+    #|D12/15'26
+    #|T-145.50
+    #|PCostco & Rebate
+    #|MQuarterly run with cashback credit
+    #|CR
+    #|SFood:Groceries
+    #|EProduce and staples
+    #|$-110.00
+    #|SHousehold:Supplies
+    #|EPaper goods
+    #|$-45.50
+    #|S[Rewards Pool]
+    #|ECashback offset
+    #|$10.00
+    #|^
+  let res = @qif.parse_and_validate(qif)
+  assert_eq(res.diagnostics.length(), 0)
+  assert_eq(res.document.transactions[0].splits.length(), 3)
+  let transfers = @qif.find_transfers(res.document)
+  assert_eq(transfers.length(), 1)
+  let bc = @qif.to_beancount(res.document, currency="USD")
+  assert_true(bc.contains("Expenses:Food:Groceries  110.00 USD"))
+  assert_true(bc.contains("Expenses:Household:Supplies  45.50 USD"))
+  assert_true(bc.contains("Assets:Rewards-Pool  -10.00 USD"))
+}
+
+///|
+test "accounting parenthesized negatives and mixed sign formats parse accurately" {
+  assert_eq(
+    @qif.parse_money("(1,234.56)"),
+    Some(@qif.Money::from_cents(-123456L)),
+  )
+  assert_eq(@qif.parse_money("($50.00)"), Some(@qif.Money::from_cents(-5000L)))
+  assert_eq(@qif.parse_money("( 0.05 )"), Some(@qif.Money::from_cents(-5L)))
+  assert_eq(
+    @qif.parse_money("+$2,500.00"),
+    Some(@qif.Money::from_cents(250000L)),
+  )
+  assert_eq(@qif.parse_money("($12.345)"), Some(@qif.Money::from_cents(-1235L)))
+  assert_eq(@qif.parse_money("()"), None)
+  assert_eq(@qif.parse_money("12.34.56"), None)
+  assert_eq(@qif.parse_money("12,34.5,6"), None)
+
+  let qif =
+    #|!Type:Bank
+    #|D12/10/2026
+    #|T(250.75)
+    #|PAccounting Export
+    #|SOffice
+    #|$(150.25)
+    #|STravel
+    #|$(100.50)
+    #|^
+  let res = @qif.parse_and_validate(qif)
+  assert_eq(res.diagnostics.length(), 0)
+  assert_eq(
+    res.document.transactions[0].amount,
+    Some(@qif.Money::from_cents(-25075L)),
+  )
+}
+
+///|
+test "unknown section headers and malformed lines recover without panicking" {
+  let messy =
+    #|!Type:Memorized
+    #|D12/01/2026
+    #|T-10.00
+    #|PUnclosed Before Switch
+    #|!Type:Bank
+    #|D99/99/2026
+    #|Tbad_amount
+    #|XUnknownTag
+    #|PMalformed Row
+    #|^
+    #|D12/05/2026
+    #|T-25.00
+    #|PRecovered Valid Row
+    #|^
+  let res = @qif.parse(messy)
+  assert_eq(res.document.transactions.length(), 3)
+  assert_eq(res.document.transactions[0].section, Unknown("Memorized"))
+  assert_eq(res.document.transactions[2].payee, "Recovered Valid Row")
+  assert_eq(
+    res.document.transactions[2].amount,
+    Some(@qif.Money::from_cents(-2500L)),
+  )
+  let codes = res.diagnostics.map(fn(d) { d.code })
+  assert_eq(res.document.transactions[0].section.to_header(), "!Type:Memorized")
+  assert_true(codes.contains("UNTERMINATED_RECORD"))
+  assert_true(codes.contains("INVALID_DATE"))
+  assert_true(codes.contains("INVALID_MONEY"))
+  assert_true(codes.contains("UNKNOWN_FIELD"))
+}
+
+///|
+test "exporters escape special characters consistently across Beancount, Ledger, CSV, and JSON" {
+  let qif =
+    #|!Account
+    #|N2026 "Main" Checking
+    #|TBank
+    #|^
+    #|!Type:Bank
+    #|D12/24/2026
+    #|T-42.00
+    #|PAcme, "Alpha" \ Beta
+    #|MLine "quoted" & \slash\
+    #|L401k:2026_plan
+    #|^
+  let doc = @qif.parse(qif).document
+  let bc = @qif.to_beancount(doc, currency="USD")
+  assert_true(bc.contains("\"Acme, \\\"Alpha\\\" \\\\ Beta\""))
+  assert_true(bc.contains("\"Line \\\"quoted\\\" & \\\\slash\\\\\""))
+  assert_true(bc.contains("Assets:X2026-Main-Checking"))
+  assert_true(bc.contains("Expenses:X401k:X2026-plan"))
+
+  let ledger = @qif.to_ledger(doc, currency="$")
+  assert_true(ledger.contains("2026/12/24 ! Acme, \"Alpha\" \\ Beta"))
+  assert_true(ledger.contains("    Assets:X2026-Main-Checking    $-42.00"))
+  assert_true(ledger.contains("    Expenses:X401k:X2026-plan    $42.00"))
+
+  let csv = @qif.to_csv(doc)
+  assert_true(csv.contains("\"Acme, \"\"Alpha\"\" \\ Beta\""))
+
+  let json = @qif.to_json(doc)
+  assert_true(json.contains("\"payee\":\"Acme, \\\"Alpha\\\" \\\\ Beta\""))
+  assert_true(json.contains("\"cents\":-4200"))
+}
+
+///|
+test "date leap year and century boundaries enforce Gregorian calendar rules" {
+  assert_true(@qif.is_leap_year(2000))
+  assert_true(@qif.is_leap_year(2024))
+  assert_true(!@qif.is_leap_year(1900))
+  assert_true(!@qif.is_leap_year(2100))
+  assert_true(!@qif.is_leap_year(2026))
+  assert_eq(@qif.days_in_month(2000, 2), 29)
+  assert_eq(@qif.days_in_month(1900, 2), 28)
+  assert_eq(@qif.days_in_month(2026, 4), 30)
+  assert_eq(@qif.days_in_month(2026, 12), 31)
+  assert_eq(@qif.days_in_month(2026, 13), 0)
+
+  assert_eq(
+    @qif.parse_date("02/29/2000"),
+    Some({ year: 2000, month: 2, day: 29, }),
+  )
+  assert_eq(@qif.parse_date("02/29/1900"), None)
+  assert_eq(@qif.parse_date("02/29/2100"), None)
+  assert_eq(
+    @qif.parse_date("01/01'00"),
+    Some({ year: 2000, month: 1, day: 1, }),
+  )
+  assert_eq(
+    @qif.parse_date("12/31/69"),
+    Some({ year: 2069, month: 12, day: 31, }),
+  )
+  assert_eq(
+    @qif.parse_date("01/01/70"),
+    Some({ year: 1970, month: 1, day: 1, }),
+  )
+}
+
+///|
+test "format_qif round-trips multi-section document with categories, accounts, splits, and investments" {
+  let qif =
+    #|!Type:Cat
+    #|NFood:Dining
+    #|DRestaurants
+    #|E
+    #|B300.00
+    #|^
+    #|!Account
+    #|NMain Bank
+    #|TBank
+    #|DPrimary
+    #|$1,000.00
+    #|/12/31/2026
+    #|^
+    #|!Type:Bank
+    #|D12/20/2026
+    #|T-55.00
+    #|CR
+    #|N1024
+    #|PBistro
+    #|MDinner
+    #|A100 Main St
+    #|SFood:Dining
+    #|EMeal
+    #|$-45.00
+    #|STips
+    #|$-10.00
+    #|^
+    #|!Type:Invst
+    #|D12/21/2026
+    #|NBuy
+    #|YVTI
+    #|I280.00
+    #|Q2
+    #|T564.95
+    #|O4.95
+    #|^
+  let d1 = @qif.parse_and_validate(qif)
+  assert_eq(d1.diagnostics.length(), 0)
+  let serialized = @qif.format_qif(d1.document)
+  let d2 = @qif.parse_and_validate(serialized)
+  assert_eq(d2.diagnostics.length(), 0)
+  assert_eq(d2.document.categories.length(), 1)
+  assert_eq(d2.document.accounts.length(), 1)
+  assert_eq(d2.document.transactions.length(), 2)
+  assert_eq(d2.document.transactions[0].splits.length(), 2)
+  assert_eq(d2.document.transactions[1].security, "VTI")
+  assert_eq(
+    d2.document.transactions[1].commission,
+    Some(@qif.Money::from_cents(495L)),
+  )
+}
+
+///|
+test "filter_transactions supports section, end_date, max_amount, and empty matches" {
+  let qif =
+    #|!Type:Bank
+    #|D12/01/2026
+    #|T-50.00
+    #|PStore A
+    #|LFood
+    #|^
+    #|D12/15/2026
+    #|T-150.00
+    #|PStore B
+    #|LFood
+    #|^
+    #|!Type:CCard
+    #|D12/10/2026
+    #|T-80.00
+    #|PStore C
+    #|LTravel
+    #|^
+  let doc = @qif.parse(qif).document
+  let f_cc = { ..@qif.TransactionFilter::all(), section: Some(CCard), }
+  assert_eq(@qif.filter_transactions(doc, f_cc).length(), 1)
+
+  let f_range = {
+    ..@qif.TransactionFilter::all(),
+    end_date: Some({ year: 2026, month: 12, day: 10, }),
+    max_amount: Some(@qif.Money::from_cents(-6000L)),
+  }
+  let res = @qif.filter_transactions(doc, f_range)
+  assert_eq(res.length(), 1)
+  assert_eq(res[0].payee, "Store C")
+
+  let f_none = {
+    ..@qif.TransactionFilter::all(),
+    payee_contains: Some("NoSuch"),
+  }
+  assert_eq(@qif.filter_transactions(doc, f_none).length(), 0)
+}
+
+///|
+test "merge_documents preserves same-date transactions across different accounts" {
+  let bank_a =
+    #|!Account
+    #|NChecking A
+    #|TBank
+    #|^
+    #|!Type:Bank
+    #|D12/15/2026
+    #|T-30.00
+    #|PCoffee
+    #|^
+  let bank_b =
+    #|!Account
+    #|NChecking B
+    #|TBank
+    #|^
+    #|!Type:Bank
+    #|D12/15/2026
+    #|T-30.00
+    #|PCoffee
+    #|^
+  let merged = @qif.merge_documents([
+    @qif.parse(bank_a).document,
+    @qif.parse(bank_b).document,
+  ])
+  assert_eq(merged.accounts.length(), 2)
+  assert_eq(merged.transactions.length(), 2)
+}
