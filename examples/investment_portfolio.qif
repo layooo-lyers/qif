@@ -1,0 +1,69 @@
+!Account
+NFidelity Brokerage
+TInvst
+DLong-term index and equity brokerage account
+$48,920.15
+/12/31/2026
+^
+!Type:Invst
+D10/05/2026
+NBuy
+YVTI
+I284.50
+Q20
+T5,694.95
+O4.95
+MQuarterly core US total market ETF purchase
+CR
+^
+D10/18/2026
+NBuy
+YAAPL
+I228.00
+Q15
+T3,424.95
+O4.95
+MAdd to technology equity sleeve
+CR
+^
+D11/12/2026
+NDiv
+YAAPL
+T37.50
+MQ4 cash dividend distribution
+CR
+^
+D11/24/2026
+NBuy
+YVXUS
+I62.40
+Q50
+T3,124.95
+O4.95
+MInternational equity rebalance
+CR
+^
+D12/09/2026
+NSell
+YAAPL
+I246.00
+Q5
+T1,225.05
+O4.95
+MTrim position for year-end rebalancing
+CR
+^
+D12/22/2026
+NDiv
+YVTI
+T98.40
+MYear-end ETF dividend payout
+Cc
+^
+D12/28/2026
+NDiv
+YVXUS
+T64.20
+MAnnual international ETF distribution
+Cc
+^

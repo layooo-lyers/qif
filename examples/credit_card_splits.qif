@@ -1,0 +1,82 @@
+!Account
+NSapphire Reserve
+TCCard
+DPrimary travel and dining rewards card
+L15,000.00
+$-1,284.70
+/12/31/2026
+^
+!Type:CCard
+D12/03'26
+T-248.60
+CR
+PCostco Wholesale #471
+MBulk household and groceries run
+SFood:Groceries
+EFresh produce, coffee beans, olive oil
+$-152.40
+SHousehold:Supplies
+EPaper goods and laundry detergent
+$-64.20
+SHealth:PersonalCare
+EVitamins and pharmacy
+$-32.00
+^
+D12/07'26
+T-86.50
+CR
+PBlue Bottle & Bakery
+MTeam breakfast and gift beans
+SFood:Dining
+ECoffee and pastries
+$-38.50
+SGifts
+ERoasted coffee gift box
+$-48.00
+^
+D12/11'26
+T-412.00
+CR
+PDelta Air Lines
+MHoliday round-trip flight SFO-SEA
+STravel:Airfare
+EMain cabin ticket
+$-377.00
+STravel:Fees
+ESeat selection
+$-35.00
+^
+D12/14'26
+T-189.90
+Cc
+PAmazon.com
+MHome office and books
+SOffice:Equipment
+EUSB-C dock and cable
+$-119.90
+SEducation:Books
+EProgramming & accounting books
+$-45.00
+SHousehold:Kitchen
+EWater filter pack
+$-25.00
+^
+D12/19'26
+T-347.70
+Cc
+PHilton Downtown Seattle
+M2-night stay + parking
+STravel:Lodging
+ERoom rate and taxes
+$-297.70
+STravel:Parking
+EGarage parking
+$-50.00
+^
+D12/22'26
+T1,250.00
+Cc
+PPayment Thank You - Web
+MChecking autopay transfer
+L[Main Checking]
+^

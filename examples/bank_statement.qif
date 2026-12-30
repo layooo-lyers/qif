@@ -1,0 +1,107 @@
+!Type:Cat
+NSalary
+DMonthly payroll deposit
+I
+^
+NHousing:Rent
+DMonthly apartment rent
+E
+B1800.00
+^
+NFood:Groceries
+DSupermarket and fresh produce
+E
+B600.00
+^
+NUtilities:Electric
+DMonthly power bill
+E
+B120.00
+^
+NUtilities:Internet
+DFiber broadband service
+E
+B65.00
+^
+!Account
+NMain Checking
+TBank
+DPrimary household checking account
+$4,215.40
+/12/31/2026
+^
+!Type:Bank
+D12/01/2026
+T3,850.00
+CR
+NDD-1201
+PAcme Systems Inc.
+MDecember biweekly payroll
+LSalary
+^
+D12/02/2026
+T-1,800.00
+CR
+N1051
+PBayview Property Management
+MDecember apartment rent
+A450 Harbor Blvd Suite 200
+ASan Francisco, CA 94107
+LHousing:Rent
+^
+D12/05/2026
+T-142.85
+CR
+PTrader Joe's #118
+MWeekly groceries
+LFood:Groceries
+^
+D12/08/2026
+T-89.40
+CR
+PPacific Gas & Electric
+MNovember electricity statement
+LUtilities:Electric
+^
+D12/10/2026
+T-65.00
+CR
+PSonic Fiber Internet
+MMonthly gigabit plan
+LUtilities:Internet
+^
+D12/12/2026
+T-500.00
+CR
+PAutomatic Savings Transfer
+MMonthly emergency fund contribution
+L[High-Yield Savings]
+^
+D12/15/2026
+T3,850.00
+CR
+NDD-1215
+PAcme Systems Inc.
+MDecember second payroll
+LSalary
+^
+D12/18/2026
+T-168.35
+Cc
+PWhole Foods Market
+MHoliday dinner supplies
+LFood:Groceries
+^
+D12/22/2026
+T-1,250.00
+Cc
+PChase Sapphire Payment
+MStatement autopay
+L[Sapphire Reserve]
+^
+D12/28/2026
+T-49.00
+PNeighborhood Gym
+MJanuary membership renewal (pending)
+LHealth:Fitness
+^
