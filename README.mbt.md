@@ -25,6 +25,8 @@ Real-world bank, credit card, and brokerage QIF exports are notoriously inconsis
 | `ledger.mbt` | Balanced Ledger / hledger exporter (`to_ledger`) and inter-account transfer detector (`find_transfers`) |
 | `json_export.mbt` | RFC 8259 JSON exporter (`to_json`) preserving exact `cents` and formatted strings |
 | `qif.mbt` | Convenience facade (`parse_and_validate`, `QifDocument::stats`) |
+| `cmd/main` | Native CLI tool (`qif`) with `--check`, `--stats`, `--transfers`, `--dedup`, `--sort`, `--to`, `-o`, and stdin (`-`) |
+| `cmd/web` & `web/` | MoonBit JS foreign-library (`qif_web.js`) powering the zero-backend **QIF Studio** browser playground (`web/index.html`) |
 
 ## Public API Quick Reference
 
@@ -128,10 +130,43 @@ The `examples/` directory provides three ready-to-use QIF datasets covering comm
 - [`examples/credit_card_splits.qif`](examples/credit_card_splits.qif) — Credit card statement using Quicken apostrophe dates (`12/03'26`), multi-way split transactions (`S`/`E`/`$`), and checking autopay transfer.
 - [`examples/investment_portfolio.qif`](examples/investment_portfolio.qif) — Brokerage portfolio (`!Type:Invst`) with `Buy`, `Sell`, and `Div` actions, share prices (`I`), quantities (`Q`), and commissions (`O`).
 
-You can also run the bundled CLI demo:
+## Native CLI (`cmd/main`, v0.6.0+)
+
+`cmd/main` compiles to a standalone native CLI executable supporting file and stdin (`-`) workflows:
 
 ```bash
-moon run cmd/main
+# Validate QIF integrity (exits with code 1 on errors)
+moon run cmd/main --target native -- --check examples/bank_statement.qif
+
+# Print document stats, monthly totals, and category breakdown
+moon run cmd/main --target native -- --stats examples/bank_statement.qif
+
+# Detect inter-account transfers
+moon run cmd/main --target native -- --transfers examples/bank_statement.qif
+
+# Convert to Beancount / Ledger / JSON / CSV / Canonical QIF with dedup & date sorting
+moon run cmd/main --target native -- --to beancount --dedup --sort examples/credit_card_splits.qif
+moon run cmd/main --target native -- --to ledger examples/credit_card_splits.qif -o out.ledger
+moon run cmd/main --target native -- --to json examples/investment_portfolio.qif
+
+# Pipe via stdin ('-')
+cat examples/bank_statement.qif | moon run cmd/main --target native -- --check -
+```
+
+## Interactive Web Playground (`web/index.html`)
+
+**QIF Studio** is a 100% client-side browser playground powered directly by MoonBit compiled to JavaScript (`cmd/web` -> `web/qif_web.js`):
+
+- Live QIF editor with built-in presets (Bank Statement, Credit Card Splits, Investment Portfolio, Diagnostics & Dedup Demo) and `.qif` file upload
+- Instant conversion to **Beancount**, **Ledger**, **JSON**, **CSV**, and **Canonical QIF** with **Deduplicate** and **Sort by Date** toggles
+- Real-time fixed-point financial validation, KPI stats, transfer detection, and Copy / Download export
+
+Rebuild the JS bundle and serve locally:
+
+```bash
+moon build cmd/web --target js --release
+cp _build/js/release/build/cmd/web/web.js web/qif_web.js
+python3 -m http.server -d web 8080
 ```
 
 ## Development & Testing
